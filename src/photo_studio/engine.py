@@ -11,18 +11,11 @@ import torch
 from spandrel import ImageModelDescriptor, MaskedImageModelDescriptor, ModelLoader
 
 from photo_studio import weights
-from photo_studio.detail import ClampSettings, blend, clamp_detail
-from photo_studio.faces import (
-    FACE_SIZE,
-    FaceDetector,
-    face_alpha,
-    feather_mask,
-    restore_face,
-    restore_faces,
-    skin_mask,
-)
+from photo_studio.detail import ClampSettings, blend, clamp_detail, lock_low_band
+from photo_studio.faces import FACE_SIZE, FaceDetector
 from photo_studio.imaging import Image, Mask, Tiling, resize_to
 from photo_studio.inpaint import WORK_BUCKETS, erase
+from photo_studio.regions import FACE_REGIONS, FaceParser, clamp_alpha
 from photo_studio.seedvr2 import SeedVR2Restorer, SeedVR2Settings, target_short_edge
 from photo_studio.upscale import upscale_tiled
 
@@ -31,13 +24,13 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 UPSCALE_TILING = Tiling(size=1024, overlap=32)
 UPSCALER_SCALE = 4
-FACE_STRENGTH = 0.8
 PRO_MAX_EDGE = 2048
 PRO_SOFTNESS = 0.25
 PRO_SEED = 42
 # Tuned on studio portraits: g=2 over five bands removed invented pores/spots while keeping teeth and
 # lips as sharp as SeedVR2; a GFPGAN skin swap halved mouth sharpness (Laplacian 7.7 -> 2.3).
 PRO_SKIN_CLAMP = ClampSettings(band_sigmas=(1.0, 2.0, 4.0, 8.0, 16.0), gain=2.0, floor=0.001)
+PRO_LOW_BAND_SIGMA = 4.0  # output px; colour, light and broad shapes below this come from the original
 
 
 def fast_prescale(output_scale: int) -> float:
@@ -67,7 +60,7 @@ class Engine:
         self._device = pick_device()
         self._lock = threading.Lock()
         self._upscaler: ImageModelDescriptor[torch.nn.Module] | None = None
-        self._face_model: ImageModelDescriptor[torch.nn.Module] | None = None
+        self._parser: FaceParser | None = None
         self._detector: FaceDetector | None = None
         self._inpainter: MaskedImageModelDescriptor[torch.nn.Module] | None = None
         self._seedvr2: SeedVR2Restorer | None = None
@@ -85,9 +78,11 @@ class Engine:
         self._upscaler = self._cached(self._upscaler, lambda: self._load_image_model(weights.UPSCALER_4X))
         return self._upscaler
 
-    def face_model(self) -> ImageModelDescriptor[torch.nn.Module]:
-        self._face_model = self._cached(self._face_model, lambda: self._load_image_model(weights.FACE_RESTORER))
-        return self._face_model
+    def parser(self) -> FaceParser:
+        self._parser = self._cached(
+            self._parser, lambda: FaceParser(weights.ensure_weight(weights.FACE_PARSER), self._device)
+        )
+        return self._parser
 
     def detector(self) -> FaceDetector:
         self._detector = self._cached(
@@ -114,7 +109,7 @@ class Engine:
         blank = np.full((256, 256, 3), 128, dtype=np.uint8)
         with self._lock:
             _ = upscale_tiled(self.upscaler(), blank, UPSCALE_TILING)  # first call initialises the MPS backend
-            _ = restore_face(self.face_model(), np.full((FACE_SIZE, FACE_SIZE, 3), 128, dtype=np.uint8))
+            _ = self.parser().labels(np.full((FACE_SIZE, FACE_SIZE, 3), 128, dtype=np.uint8))
             _ = self.detector()
             inpainter = self.inpainter()
             for size in WORK_BUCKETS:
@@ -125,13 +120,14 @@ class Engine:
         logger.info("fast models ready", extra={"device": str(self._device)})
 
     def enhance_fast(self, image: Image, request: EnhanceRequest) -> Image:
+        """RealPLKSR alone. A face model on top hurt: on 8 portraits GFPGAN dropped ArcFace similarity to
+        the source from 0.970 to 0.925, fused teeth and was 5x softer on eyes and lips; 4xFaceUpSharpDAT
+        was sharper but took 17 s per face on M4 and did not improve identity (0.962)."""
         with self._lock:
             prescale = fast_prescale(request.scale)
             small = resize_to(image, round(image.shape[1] * prescale), round(image.shape[0] * prescale))
             restored = upscale_tiled(self.upscaler(), small, UPSCALE_TILING)
-            sized = resize_to(restored, image.shape[1] * request.scale, image.shape[0] * request.scale)
-            result, _ = restore_faces(self.face_model(), self.detector(), image, sized, feather_mask(), FACE_STRENGTH)
-            return result
+            return resize_to(restored, image.shape[1] * request.scale, image.shape[0] * request.scale)
 
     def enhance_pro(self, image: Image, request: EnhanceRequest) -> Image:
         with self._lock:
@@ -140,12 +136,13 @@ class Engine:
             restored = self.seedvr2().restore(image, settings)
             ratio = short_edge / min(image.shape[:2])  # below request.scale when capped by PRO_MAX_EDGE
             sized = resize_to(restored, round(image.shape[1] * ratio), round(image.shape[0] * ratio))
-            # SeedVR2 invents pores and spots on smooth skin. Inside the face (eyes excluded) its detail is
-            # clamped to what the source actually shows, which keeps lips and teeth sharp.
+            # SeedVR2 invents pores and spots on smooth skin. On parsed skin, nose, ears, neck (and half on
+            # hair) its detail is clamped to what the source shows; eyes, brows, lips and teeth keep it.
             reference = resize_to(image, sized.shape[1], sized.shape[0])
             clamped = clamp_detail(sized, reference, PRO_SKIN_CLAMP)
-            alpha = face_alpha(self.detector(), image, (sized.shape[0], sized.shape[1]), skin_mask())
-            return blend(sized, clamped, alpha)
+            alpha = clamp_alpha(self.parser(), self.detector(), image, (sized.shape[0], sized.shape[1]), FACE_REGIONS)
+            # Then the original's colour, light and broad shapes are restored under the sharpened detail.
+            return lock_low_band(blend(sized, clamped, alpha), reference, PRO_LOW_BAND_SIGMA)
 
     def erase(self, image: Image, mask: Mask) -> Image:
         with self._lock:

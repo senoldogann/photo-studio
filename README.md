@@ -6,12 +6,15 @@ your Mac; no photo is uploaded anywhere.
 
 ## Features
 
-- **Fast enhance**: a RealPLKSR photo-restoration model plus GFPGAN face restoration. About
-  2 to 4 seconds per photo on an M4.
+- **Fast enhance**: a RealPLKSR photo-restoration model. About 2 to 3 seconds per photo on an M4.
+  There is deliberately no face-restoration model: on test portraits GFPGAN made faces look less
+  like the person and blurred teeth, so faces get the same faithful upscale as everything else.
 - **Pro enhance**: SeedVR2 diffusion restoration (3B, 8-bit MLX). It re-creates fine detail such as
-  eyelashes, hair, and fabric. SeedVR2 also invents pores and spots on smooth skin, so inside the face
-  (eyes excluded) its detail is clamped to what the source photo actually shows: invented
-  texture disappears, while lips, teeth and eyes stay as sharp as SeedVR2 makes them. It takes minutes
+  eyelashes, hair, and fabric. SeedVR2 also invents pores and spots on smooth skin, so a face-parsing model
+  marks skin, nose, ears, neck and hair, and there its detail is clamped to what the source photo
+  actually shows: invented texture disappears, while lips, teeth and eyes stay as sharp as SeedVR2
+  makes them. Finally the colour, lighting and broad shapes are taken back from the original photo,
+  so the result keeps its look. It takes minutes
   per photo and can still invent small details elsewhere, so compare the result with the fast mode
   on important photos.
 - **Remove**: paint over a spot, blemish, or object, and LaMa fills the area from its surroundings.
@@ -32,7 +35,7 @@ Only remove marks or objects from photos you have the rights to edit.
 uv run photo-studio
 ```
 
-This opens http://127.0.0.1:7311. The first start downloads the fast models (about 600 MB). The
+This opens http://127.0.0.1:7311. The first start downloads the fast models (about 300 MB). The
 first Pro run also downloads SeedVR2 (about 4 GB).
 
 ## Speed
@@ -44,7 +47,7 @@ Measured on a MacBook with an M4 and 16 GB of memory, on an 808x1216 portrait up
 | First prototype: SeedVR2 run from the CLI, model reloaded per photo, auto steps | 727 s |
 | Pro mode: SeedVR2 kept in memory | 216 to 727 s, depending on whether auto-refine triggers |
 | First fast prototype: 4x model, then downscale | 16.5 s |
-| **Fast mode** (end to end in the UI) | **2.4 s** |
+| **Fast mode** (end to end in the UI) | **1.8 s** |
 | Remove (end to end in the UI) | 0.5 s |
 
 The fast mode runs the 4x model on a half-size input and lands directly on 2x. This is 6.8x
@@ -56,7 +59,7 @@ between requests, and a single GPU worker runs jobs in order.
 | Model | Use | License |
 | --- | --- | --- |
 | [4xNomosWebPhoto_RealPLKSR](https://openmodeldb.info/models/4x-NomosWebPhoto-RealPLKSR) by Philip Hofmann | Fast enhance | CC-BY-4.0 |
-| [GFPGAN v1.4](https://github.com/TencentARC/GFPGAN) | Face restoration | Apache-2.0 |
+| [BiSeNet face parsing](https://github.com/xinntao/facexlib) (facexlib) | Pro mode region masks | MIT code; trained on CelebAMask-HQ (non-commercial research terms) |
 | [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) | Face detection | MIT |
 | [LaMa](https://github.com/advimman/lama) (big-lama) | Remove | Apache-2.0 |
 | [SeedVR2 3B](https://github.com/ByteDance-Seed/SeedVR) via [mlx-gen](https://github.com/lpalbou/mlx-gen) | Pro enhance | Apache-2.0 (model), MIT (runtime) |

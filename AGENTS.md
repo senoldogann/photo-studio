@@ -12,17 +12,21 @@ The built UI is committed in `src/photo_studio/web` so that `uv run photo-studio
 
 ## Gotchas
 
-- GFPGAN must be called through `descriptor.model(...)`, not the spandrel descriptor:
-  the descriptor clamps output to [0, 1], but GFPGAN works in [-1, 1], which washes faces out.
 - SeedVR2 needs VAE encode tiling on 16 GB Macs, or Metal fails with a buffer-size error.
 - SeedVR2 auto steps add 4 refinement steps on flat backgrounds (about 3.4x slower). Forcing
   1 step leaves blotchy skin, so the auto mode is kept on purpose.
 - The fast pipeline runs the 4x model on a half-size input. Don't "fix" this to 4x-then-downscale:
   that is 6.8x slower for near-identical output.
 - SeedVR2 hallucinates pores and spots on smooth (child) skin. Pro mode clamps its detail bands to the
-  bicubic source (`detail.clamp_detail`) inside `faces.skin_mask()` (face oval minus eyes and brows).
-  Don't swap in GFPGAN skin instead: it is 512 px and halved lip/teeth sharpness at 2x. Color-based
-  skin masks failed on sepia photos. A PLKSR reference fails too: it has its own skin texture.
+  bicubic source (`detail.clamp_detail`), weighted per region by BiSeNet face parsing
+  (`regions.clamp_alpha`: skin, nose, ears, neck full, hair half, eyes/brows/lips/teeth untouched),
+  then swaps in the source's low band (`detail.lock_low_band`, sigma 4 px) for colour and light.
+  Don't swap in GFPGAN skin: it is 512 px and halved lip/teeth sharpness. Color-based skin masks
+  failed on sepia photos. A PLKSR reference fails too: it has its own skin texture. Full iterative
+  back-projection locks colour even better but softens eyes and lips by ~30%.
+- Fast mode has no face model on purpose: GFPGAN lowered ArcFace identity similarity (0.970 -> 0.925)
+  and fused teeth; 4xFaceUpSharpDAT took 17 s per face on M4 without an identity gain.
+- `bisenet.py` is a typed port of facexlib's BiSeNet; its layer names must match `parsing_bisenet.pth`.
 - Port 8765 is often taken on dev machines; the default is 7311.
 - Weights cache: `~/.cache/photo-studio` (pinned by SHA-256 in `weights.py`); SeedVR2 lives in the
   Hugging Face cache.

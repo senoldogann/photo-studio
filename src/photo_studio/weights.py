@@ -31,11 +31,6 @@ UPSCALER_4X = WeightFile(
     sha256="a9db66c9b674c6a5025b6ef3bee71a57c33b8605d8a2de0980470f89002efbbe",
     license="CC-BY-4.0 (Philip Hofmann)",
 )
-FACE_RESTORER = WeightFile(
-    url="https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
-    sha256="e2cd4703ab14f4d01fd1383a8a8b266f9a5833dacee8e6a79d3bf21a1b6be5ad",
-    license="Apache-2.0 (TencentARC GFPGAN)",
-)
 FACE_DETECTOR = WeightFile(
     url="https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
     sha256="8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
@@ -45,6 +40,11 @@ INPAINTER = WeightFile(
     url="https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt",
     sha256="344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9",
     license="Apache-2.0 (LaMa, Samsung AI)",
+)
+FACE_PARSER = WeightFile(
+    url="https://github.com/xinntao/facexlib/releases/download/v0.2.0/parsing_bisenet.pth",
+    sha256="468e13ca13a9b43cc0881a9f99083a430e9c0a38abd935431d1c28ee94b26567",
+    license="MIT code (facexlib); trained on CelebAMask-HQ, whose terms are non-commercial research only",
 )
 SEEDVR2_REPO = "AbstractFramework/seedvr2-3b-8bit"  # Apache-2.0 (ByteDance SeedVR2), MLX 8-bit
 

@@ -11,7 +11,7 @@ interface Entry {
 }
 
 const QUALITY_HINTS: Record<Quality, string> = {
-  fast: "Sharpens, denoises and restores faces in seconds.",
+  fast: "Sharpens and denoises in seconds, faithful to the original.",
   pro: "Diffusion restoration (SeedVR2). Most detail, about 1 to 3 minutes per photo.",
 };
 const POLL_MS: Record<Quality | "erase", number> = { fast: 150, pro: 1000, erase: 100 };
