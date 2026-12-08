@@ -14,7 +14,10 @@ The built UI is committed in `src/photo_studio/web` so that `uv run photo-studio
 
 - SeedVR2 needs VAE encode tiling on 16 GB Macs, or Metal fails with a buffer-size error.
 - SeedVR2 auto steps add 4 refinement steps on flat backgrounds (about 3.4x slower). Forcing
-  1 step leaves blotchy skin, so the auto mode is kept on purpose.
+  1 step, even with the pro post-process, is visibly softer on eyes and lashes, so auto is kept.
+  The 4-bit SeedVR2 checkpoint was only 12% faster and slightly worse; 8-bit stays.
+- `vae_single_frame.install()` patches mflux's `CausalConv3d` (single-frame fast path, ~2x VAE).
+  After an mflux upgrade, run `tests/test_vae_single_frame.py`; it compares against mflux's own path.
 - The fast pipeline runs the 4x model on a half-size input. Don't "fix" this to 4x-then-downscale:
   that is 6.8x slower for near-identical output.
 - SeedVR2 hallucinates pores and spots on smooth (child) skin. Pro mode clamps its detail bands to the
