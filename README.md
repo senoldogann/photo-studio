@@ -32,6 +32,8 @@ Only remove marks or objects from photos you have the rights to edit.
 ## Run
 
 ```sh
+git clone https://github.com/senoldogann/photo-studio.git
+cd photo-studio
 uv run photo-studio
 ```
 
@@ -70,4 +72,10 @@ rounding (54 dB PSNR end to end). The rest of Pro mode's time is the diffusion t
 | [LaMa](https://github.com/advimman/lama) (big-lama) | Remove | Apache-2.0 |
 | [SeedVR2 3B](https://github.com/ByteDance-Seed/SeedVR) via [mlx-gen](https://github.com/lpalbou/mlx-gen) | Pro enhance | Apache-2.0 (model), MIT (runtime) |
 
-The code in this repository is MIT licensed.
+The code in this repository is MIT licensed (see [LICENSE](LICENSE)). The model weights keep their
+own licenses above; check them before any commercial use.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md).
