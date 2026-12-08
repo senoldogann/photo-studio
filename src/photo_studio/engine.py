@@ -11,7 +11,16 @@ import torch
 from spandrel import ImageModelDescriptor, MaskedImageModelDescriptor, ModelLoader
 
 from photo_studio import weights
-from photo_studio.faces import FACE_SIZE, FaceDetector, feather_mask, restore_face, restore_faces, skin_mask
+from photo_studio.detail import ClampSettings, blend, clamp_detail
+from photo_studio.faces import (
+    FACE_SIZE,
+    FaceDetector,
+    face_alpha,
+    feather_mask,
+    restore_face,
+    restore_faces,
+    skin_mask,
+)
 from photo_studio.imaging import Image, Mask, Tiling, resize_to
 from photo_studio.inpaint import WORK_BUCKETS, erase
 from photo_studio.seedvr2 import SeedVR2Restorer, SeedVR2Settings, target_short_edge
@@ -26,7 +35,9 @@ FACE_STRENGTH = 0.8
 PRO_MAX_EDGE = 2048
 PRO_SOFTNESS = 0.25
 PRO_SEED = 42
-PRO_SKIN_STRENGTH = 1.0
+# Tuned on studio portraits: g=2 over five bands removed invented pores/spots while keeping teeth and
+# lips as sharp as SeedVR2; a GFPGAN skin swap halved mouth sharpness (Laplacian 7.7 -> 2.3).
+PRO_SKIN_CLAMP = ClampSettings(band_sigmas=(1.0, 2.0, 4.0, 8.0, 16.0), gain=2.0, floor=0.001)
 
 
 def fast_prescale(output_scale: int) -> float:
@@ -129,9 +140,12 @@ class Engine:
             restored = self.seedvr2().restore(image, settings)
             ratio = short_edge / min(image.shape[:2])  # below request.scale when capped by PRO_MAX_EDGE
             sized = resize_to(restored, round(image.shape[1] * ratio), round(image.shape[0] * ratio))
-            # SeedVR2 invents pores and spots on smooth skin; GFPGAN skin replaces it, eyes stay SeedVR2.
-            result, _ = restore_faces(self.face_model(), self.detector(), image, sized, skin_mask(), PRO_SKIN_STRENGTH)
-            return result
+            # SeedVR2 invents pores and spots on smooth skin. Inside the face (eyes excluded) its detail is
+            # clamped to what the source actually shows, which keeps lips and teeth sharp.
+            reference = resize_to(image, sized.shape[1], sized.shape[0])
+            clamped = clamp_detail(sized, reference, PRO_SKIN_CLAMP)
+            alpha = face_alpha(self.detector(), image, (sized.shape[0], sized.shape[1]), skin_mask())
+            return blend(sized, clamped, alpha)
 
     def erase(self, image: Image, mask: Mask) -> Image:
         with self._lock:

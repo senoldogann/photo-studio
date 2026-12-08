@@ -77,8 +77,8 @@ def feather_mask() -> FloatImage:
 
 
 def skin_mask() -> FloatImage:
-    """Face oval minus eyes and brows. Used to replace diffusion-invented skin texture (pores,
-    spots) with the faithful GFPGAN skin while keeping the diffusion model's eyelashes and irises."""
+    """Face oval minus eyes and brows: where diffusion-invented skin texture (pores, spots) is
+    suppressed, while the diffusion model's eyelashes and irises stay untouched."""
     oval = np.zeros((FACE_SIZE, FACE_SIZE), dtype=np.float32)
     _ = cv2.ellipse(
         oval,
@@ -107,6 +107,18 @@ def paste_face(target: Image, face: Image, to_face: Affine, mask: FloatImage, st
     alpha = cv2.warpAffine(mask, to_target, (width, height))[:, :, None] * strength
     blended = target.astype(np.float32) * (1.0 - alpha) + warped * alpha
     return np.clip(blended + 0.5, 0, 255).astype(np.uint8)
+
+
+def face_alpha(detector: FaceDetector, source: Image, target_shape: tuple[int, int], mask: FloatImage) -> FloatImage:
+    """Warp `mask` (aligned-face coordinates) onto every face of `source`, at `target_shape` (H, W)."""
+    height, width = target_shape
+    scale = width / source.shape[1]
+    alpha = np.zeros((height, width), dtype=np.float32)
+    for landmarks in detector.landmarks(source):
+        target_to_face = alignment_matrix(landmarks) @ np.diag([1.0 / scale, 1.0 / scale, 1.0])
+        warped = as_float(cv2.warpAffine(mask, cv2.invertAffineTransform(target_to_face), (width, height)))
+        alpha = np.maximum(alpha, warped)
+    return alpha
 
 
 def restore_faces(  # noqa: PLR0917 -- every argument is required and distinct; keyword-only would add noise
