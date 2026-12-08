@@ -28,6 +28,9 @@ class SeedVR2Restorer:
         from mflux.models.common.vae.tiling_config import TilingConfig
         from mflux.models.seedvr2.variants.upscale.seedvr2 import SeedVR2
 
+        from photo_studio import vae_single_frame
+
+        vae_single_frame.install()
         self._model = SeedVR2(model_path=str(snapshot), model_config=ModelConfig.seedvr2_3b())
         # Untiled VAE encode exceeds the Metal single-buffer limit on 16 GB Macs for ~2 MP outputs.
         self._model.tiling_config = TilingConfig(

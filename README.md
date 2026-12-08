@@ -45,7 +45,8 @@ Measured on a MacBook with an M4 and 16 GB of memory, on an 808x1216 portrait up
 | Pipeline | Time |
 | --- | --- |
 | First prototype: SeedVR2 run from the CLI, model reloaded per photo, auto steps | 727 s |
-| Pro mode: SeedVR2 kept in memory | 216 to 727 s, depending on whether auto-refine triggers |
+| Pro mode, SeedVR2 kept in memory, auto-refine triggered | 655 s |
+| **Pro mode with the single-frame VAE path**, auto-refine triggered | **546 s** |
 | First fast prototype: 4x model, then downscale | 16.5 s |
 | **Fast mode** (end to end in the UI) | **1.8 s** |
 | Remove (end to end in the UI) | 0.5 s |
@@ -53,6 +54,11 @@ Measured on a MacBook with an M4 and 16 GB of memory, on an 808x1216 portrait up
 The fast mode runs the 4x model on a half-size input and lands directly on 2x. This is 6.8x
 faster than upscaling 4x and then shrinking, with near-identical detail. Models stay in memory
 between requests, and a single GPU worker runs jobs in order.
+
+In Pro mode the SeedVR2 video VAE runs about 2x faster on photos (VAE time 228 s -> 107 s). For a
+single frame, every temporal tap of a causal 3D convolution sees the same frame, so the kernel is
+summed over its taps once and one 2D convolution runs instead of three. The output matches within
+rounding (54 dB PSNR end to end). The rest of Pro mode's time is the diffusion transformer.
 
 ## Models and licenses
 
