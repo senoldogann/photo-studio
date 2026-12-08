@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Photo Studio</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%279%27 fill=%27none%27 stroke=%27%232fbf8f%27 stroke-width=%272.5%27/%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%274%27 fill=%27%232fbf8f%27/%3E%3C/svg%3E" />
+    <script type="module" crossorigin src="/assets/index-Gp4x2GFy.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BtJwXQyh.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+          <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+        </svg>
+        <span>Photo Studio</span>
+      </div>
+      <div class="topbar-actions">
+        <label class="btn" for="file-input">Add photos</label>
+        <input id="file-input" type="file" accept="image/*" multiple hidden />
+        <button id="enhance-all" class="btn" type="button" disabled>Enhance all</button>
+        <button id="download-all" class="btn" type="button" disabled>Download all</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="library" aria-label="Photos">
+        <ul id="thumbs" class="thumbs"></ul>
+      </aside>
+
+      <section id="stage" class="stage">
+        <div id="dropzone" class="dropzone">
+          <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">
+            <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none"
+              stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <p class="dropzone-title">Drop photos here</p>
+          <p class="dropzone-hint">or use Add photos. Nothing leaves this Mac.</p>
+        </div>
+
+        <div id="viewer" class="viewer" hidden>
+          <div id="frame" class="frame">
+            <img id="img-before" class="layer" alt="Before" draggable="false" />
+            <div id="after-clip" class="after-clip">
+              <img id="img-after" class="layer" alt="After" draggable="false" />
+            </div>
+            <canvas id="brush" class="brush-layer"></canvas>
+            <div id="divider" class="divider" role="slider" aria-label="Compare" aria-valuemin="0"
+              aria-valuemax="100" aria-valuenow="50" tabindex="0"><span class="divider-knob"></span></div>
+            <span class="tag tag-left">Before</span>
+            <span class="tag tag-right">After</span>
+          </div>
+          <div id="busy" class="busy" hidden>
+            <div class="spinner"></div>
+            <span id="busy-text">Working</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel" aria-label="Tools">
+        <section class="group">
+          <h2>Enhance</h2>
+          <div class="segmented" role="radiogroup" aria-label="Quality">
+            <button type="button" data-quality="fast" class="seg active">Fast</button>
+            <button type="button" data-quality="pro" class="seg">Pro</button>
+          </div>
+          <p id="quality-hint" class="hint"></p>
+          <div class="segmented" role="radiogroup" aria-label="Size">
+            <button type="button" data-scale="1" class="seg">1x</button>
+            <button type="button" data-scale="2" class="seg active">2x</button>
+            <button type="button" data-scale="4" class="seg">4x</button>
+          </div>
+          <button id="enhance" class="btn btn-primary" type="button" disabled>Enhance photo</button>
+        </section>
+
+        <section class="group">
+          <h2>Remove</h2>
+          <p class="hint">Paint over spots, objects or marks you own the rights to remove.</p>
+          <label class="slider-row">
+            <span>Brush</span>
+            <input id="brush-size" type="range" min="4" max="160" value="36" />
+          </label>
+          <div class="row">
+            <button id="brush-toggle" class="btn" type="button" disabled>Paint</button>
+            <button id="brush-clear" class="btn" type="button" disabled>Clear</button>
+          </div>
+          <button id="erase" class="btn btn-primary" type="button" disabled>Remove painted area</button>
+        </section>
+
+        <section class="group">
+          <h2>Photo</h2>
+          <dl id="meta" class="meta"></dl>
+          <div class="row">
+            <button id="undo" class="btn" type="button" disabled>Undo</button>
+            <button id="download" class="btn" type="button" disabled>Download</button>
+          </div>
+          <p class="hint keys">Hold Space to see the original. B toggles the brush. Cmd+Z undoes.</p>
+        </section>
+      </aside>
+    </main>
+    <div id="toast" class="toast" hidden></div>
+  </body>
+</html>

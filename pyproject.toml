@@ -1,0 +1,54 @@
+[project]
+name = "photo-studio"
+version = "0.1.0"
+description = "Local AI photo studio for Apple Silicon: enhance, upscale and remove objects, with a fast web UI."
+readme = "README.md"
+authors = [
+    { name = "Senol Dogan", email = "s.dogann@yandex.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.2",
+    "mlx-gen>=0.41.1",
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+    "python-multipart>=0.0.34",
+    "spandrel>=0.4.2",
+    "torch>=2.15.0",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[project.scripts]
+photo-studio = "photo_studio.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ANN", "RUF", "SIM", "PL"]
+ignore = ["PLR2004", "PLR0913", "PLR0915", "PLC0415"]
+
+[tool.basedpyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+include = ["src", "tests"]
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

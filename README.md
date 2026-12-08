@@ -1,0 +1,61 @@
+# Photo Studio
+
+A local AI photo studio for Apple Silicon Macs. Drop in photos, then sharpen and denoise them,
+restore faces, upscale them, or paint over spots and objects to remove them. Everything runs on
+your Mac; no photo is uploaded anywhere.
+
+## Features
+
+- **Fast enhance**: a RealPLKSR photo-restoration model plus GFPGAN face restoration. About
+  2 to 4 seconds per photo on an M4.
+- **Pro enhance**: SeedVR2 diffusion restoration (3B, 8-bit MLX). It re-creates fine detail such as
+  eyelashes, hair, and fabric. It takes minutes per photo and can invent small details, so compare
+  the result with the fast mode on important photos.
+- **Remove**: paint over a spot, blemish, or object, and LaMa fills the area from its surroundings.
+  This takes under a second, because only a crop around the painted area is processed.
+- A before/after slider, batch processing, undo, and lossless PNG downloads.
+
+Only remove marks or objects from photos you have the rights to edit.
+
+## Requirements
+
+- An Apple Silicon Mac. 16 GB of memory works; Pro mode is faster with more.
+- [uv](https://docs.astral.sh/uv/)
+- About 5 GB of disk for model weights. They are downloaded on first use and verified by SHA-256.
+
+## Run
+
+```sh
+uv run photo-studio
+```
+
+This opens http://127.0.0.1:7311. The first start downloads the fast models (about 600 MB). The
+first Pro run also downloads SeedVR2 (about 4 GB).
+
+## Speed
+
+Measured on a MacBook with an M4 and 16 GB of memory, on an 808x1216 portrait upscaled 2x:
+
+| Pipeline | Time |
+| --- | --- |
+| First prototype: SeedVR2 run from the CLI, model reloaded per photo, auto steps | 727 s |
+| Pro mode: SeedVR2 kept in memory | 216 to 727 s, depending on whether auto-refine triggers |
+| First fast prototype: 4x model, then downscale | 16.5 s |
+| **Fast mode** (end to end in the UI) | **2.4 s** |
+| Remove (end to end in the UI) | 0.5 s |
+
+The fast mode runs the 4x model on a half-size input and lands directly on 2x. This is 6.8x
+faster than upscaling 4x and then shrinking, with near-identical detail. Models stay in memory
+between requests, and a single GPU worker runs jobs in order.
+
+## Models and licenses
+
+| Model | Use | License |
+| --- | --- | --- |
+| [4xNomosWebPhoto_RealPLKSR](https://openmodeldb.info/models/4x-NomosWebPhoto-RealPLKSR) by Philip Hofmann | Fast enhance | CC-BY-4.0 |
+| [GFPGAN v1.4](https://github.com/TencentARC/GFPGAN) | Face restoration | Apache-2.0 |
+| [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) | Face detection | MIT |
+| [LaMa](https://github.com/advimman/lama) (big-lama) | Remove | Apache-2.0 |
+| [SeedVR2 3B](https://github.com/ByteDance-Seed/SeedVR) via [mlx-gen](https://github.com/lpalbou/mlx-gen) | Pro enhance | Apache-2.0 (model), MIT (runtime) |
+
+The code in this repository is MIT licensed.
