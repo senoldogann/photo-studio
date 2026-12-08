@@ -9,8 +9,10 @@ your Mac; no photo is uploaded anywhere.
 - **Fast enhance**: a RealPLKSR photo-restoration model plus GFPGAN face restoration. About
   2 to 4 seconds per photo on an M4.
 - **Pro enhance**: SeedVR2 diffusion restoration (3B, 8-bit MLX). It re-creates fine detail such as
-  eyelashes, hair, and fabric. It takes minutes per photo and can invent small details, so compare
-  the result with the fast mode on important photos.
+  eyelashes, hair, and fabric. SeedVR2 also invents pores and spots on smooth skin, so face skin is
+  replaced with the faithful GFPGAN result, while the eyes keep SeedVR2's detail. It takes minutes
+  per photo and can still invent small details elsewhere, so compare the result with the fast mode
+  on important photos.
 - **Remove**: paint over a spot, blemish, or object, and LaMa fills the area from its surroundings.
   This takes under a second, because only a crop around the painted area is processed.
 - A before/after slider, batch processing, undo, and lossless PNG downloads.

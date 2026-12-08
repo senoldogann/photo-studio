@@ -11,7 +11,7 @@ import torch
 from spandrel import ImageModelDescriptor, MaskedImageModelDescriptor, ModelLoader
 
 from photo_studio import weights
-from photo_studio.faces import FACE_SIZE, FaceDetector, restore_face, restore_faces
+from photo_studio.faces import FACE_SIZE, FaceDetector, feather_mask, restore_face, restore_faces, skin_mask
 from photo_studio.imaging import Image, Mask, Tiling, resize_to
 from photo_studio.inpaint import WORK_BUCKETS, erase
 from photo_studio.seedvr2 import SeedVR2Restorer, SeedVR2Settings, target_short_edge
@@ -26,6 +26,7 @@ FACE_STRENGTH = 0.8
 PRO_MAX_EDGE = 2048
 PRO_SOFTNESS = 0.25
 PRO_SEED = 42
+PRO_SKIN_STRENGTH = 1.0
 
 
 def fast_prescale(output_scale: int) -> float:
@@ -118,7 +119,7 @@ class Engine:
             small = resize_to(image, round(image.shape[1] * prescale), round(image.shape[0] * prescale))
             restored = upscale_tiled(self.upscaler(), small, UPSCALE_TILING)
             sized = resize_to(restored, image.shape[1] * request.scale, image.shape[0] * request.scale)
-            result, _ = restore_faces(self.face_model(), self.detector(), image, sized, FACE_STRENGTH)
+            result, _ = restore_faces(self.face_model(), self.detector(), image, sized, feather_mask(), FACE_STRENGTH)
             return result
 
     def enhance_pro(self, image: Image, request: EnhanceRequest) -> Image:
@@ -127,7 +128,10 @@ class Engine:
             settings = SeedVR2Settings(short_edge=short_edge, softness=PRO_SOFTNESS, seed=PRO_SEED)
             restored = self.seedvr2().restore(image, settings)
             ratio = short_edge / min(image.shape[:2])  # below request.scale when capped by PRO_MAX_EDGE
-            return resize_to(restored, round(image.shape[1] * ratio), round(image.shape[0] * ratio))
+            sized = resize_to(restored, round(image.shape[1] * ratio), round(image.shape[0] * ratio))
+            # SeedVR2 invents pores and spots on smooth skin; GFPGAN skin replaces it, eyes stay SeedVR2.
+            result, _ = restore_faces(self.face_model(), self.detector(), image, sized, skin_mask(), PRO_SKIN_STRENGTH)
+            return result
 
     def erase(self, image: Image, mask: Mask) -> Image:
         with self._lock:

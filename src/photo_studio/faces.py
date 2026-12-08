@@ -76,25 +76,49 @@ def feather_mask() -> FloatImage:
     return as_float(cv2.GaussianBlur(mask, (0, 0), sigmaX=FACE_SIZE / 20))
 
 
-def paste_face(target: Image, face: Image, to_face: Affine, strength: float) -> Image:
+def skin_mask() -> FloatImage:
+    """Face oval minus eyes and brows. Used to replace diffusion-invented skin texture (pores,
+    spots) with the faithful GFPGAN skin while keeping the diffusion model's eyelashes and irises."""
+    oval = np.zeros((FACE_SIZE, FACE_SIZE), dtype=np.float32)
+    _ = cv2.ellipse(
+        oval,
+        (FACE_SIZE // 2, int(FACE_SIZE * 0.58)),
+        (int(FACE_SIZE * 0.36), int(FACE_SIZE * 0.42)),
+        0,
+        0,
+        360,
+        1.0,
+        -1,
+    )
+    eyes = np.zeros_like(oval)
+    for eye_x, eye_y in FFHQ_TEMPLATE[:2]:
+        _ = cv2.ellipse(eyes, (int(eye_x), int(eye_y) - 14), (54, 44), 0, 0, 360, 1.0, -1)
+    soft_oval = as_float(cv2.GaussianBlur(oval, (0, 0), sigmaX=FACE_SIZE / 24))
+    soft_eyes = as_float(cv2.GaussianBlur(eyes, (0, 0), sigmaX=8))
+    return (soft_oval * (np.float32(1.0) - soft_eyes)).astype(np.float32)
+
+
+def paste_face(target: Image, face: Image, to_face: Affine, mask: FloatImage, strength: float) -> Image:
     height, width = target.shape[:2]
     to_target = cv2.invertAffineTransform(to_face)
     warped = cv2.warpAffine(
         face, to_target, (width, height), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE
     ).astype(np.float32)
-    alpha = cv2.warpAffine(feather_mask(), to_target, (width, height))[:, :, None] * strength
+    alpha = cv2.warpAffine(mask, to_target, (width, height))[:, :, None] * strength
     blended = target.astype(np.float32) * (1.0 - alpha) + warped * alpha
     return np.clip(blended + 0.5, 0, 255).astype(np.uint8)
 
 
-def restore_faces(
+def restore_faces(  # noqa: PLR0917 -- every argument is required and distinct; keyword-only would add noise
     model: ImageModelDescriptor[torch.nn.Module],
     detector: FaceDetector,
     source: Image,
     target: Image,
+    mask: FloatImage,
     strength: float,
 ) -> tuple[Image, int]:
-    """Restore faces detected in `source` and paste them into `target` (any scale of source)."""
+    """Restore faces detected in `source` and paste them into `target` (any scale of source) through
+    `mask`, a FACE_SIZE x FACE_SIZE alpha map in aligned-face coordinates."""
     scale = target.shape[1] / source.shape[1]
     result = target
     found = detector.landmarks(source)
@@ -105,5 +129,5 @@ def restore_faces(
         )
         restored = restore_face(model, as_image(crop))
         target_to_face = to_face @ np.diag([1.0 / scale, 1.0 / scale, 1.0])
-        result = paste_face(result, restored, target_to_face, strength)
+        result = paste_face(result, restored, target_to_face, mask, strength)
     return result, len(found)
